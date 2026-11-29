@@ -1648,7 +1648,7 @@
         <a href="#demo" class="hero-nav-link hero-nav-item hero-item-1">Demo</a>
         <a href="#how" class="hero-nav-link hero-nav-item hero-item-2">How it works</a>
         <a href="#benchmarks" class="hero-nav-link hero-nav-item hero-item-3">Benchmarks</a>
-        <a href="/docs" target="_blank" class="hero-nav-link hero-nav-item hero-item-4">API Docs</a>
+        <a href="__API_BASE__/docs" target="_blank" class="hero-nav-link hero-nav-item hero-item-4">API Docs</a>
       </div>
 
       <div class="hero-actions">
@@ -1674,7 +1674,7 @@
         <a href="#demo" class="hero-dropdown-link" role="menuitem">Demo</a>
         <a href="#how" class="hero-dropdown-link" role="menuitem">How it works</a>
         <a href="#benchmarks" class="hero-dropdown-link" role="menuitem">Benchmarks</a>
-        <a href="/docs" target="_blank" class="hero-dropdown-link" role="menuitem">API Docs</a>
+        <a href="__API_BASE__/docs" target="_blank" class="hero-dropdown-link" role="menuitem">API Docs</a>
         <a href="https://github.com/Rajiv6165/vector-search-engine" target="_blank" rel="noopener" class="hero-dropdown-link" role="menuitem">GitHub</a>
         <a href="#demo" class="hero-dropdown-btn" role="menuitem">
           <span>Try the demo</span>
@@ -1730,7 +1730,7 @@
           <span class="stat-desc">demo vectors loaded</span>
         </div>
         <div class="stat-item">
-          <span class="stat-value">typically a few ms</span>
+          <span class="stat-value">typically a few</span>
           <span class="stat-desc">milliseconds (server-side)</span>
         </div>
         <div class="stat-item">
@@ -1997,7 +1997,7 @@
             <span id="copy-btn-text">Copy</span>
           </button>
         </div>
-        <pre class="api-code"><code id="curl-code">curl -X GET "https://vsearch.onrender.com/similar/1?k=5" \
+        <pre class="api-code"><code id="curl-code">curl -X GET "__API_BASE__/similar/1?k=5" \
   -H "X-API-Key: __PUBLIC_KEY__"</code></pre>
         <div class="api-footer">
           <span class="api-note">Read-only demo key, rate limited.</span>
@@ -2059,8 +2059,8 @@
   <footer class="site-footer">
     <div class="container footer-content">
       <div class="footer-links">
-        <a href="/docs" target="_blank">Interactive Docs (/docs)</a>
-        <a href="/redoc" target="_blank">ReDoc (/redoc)</a>
+        <a href="__API_BASE__/docs" target="_blank">Interactive Docs (/docs)</a>
+        <a href="__API_BASE__/redoc" target="_blank">ReDoc (/redoc)</a>
         <a href="https://github.com/Rajiv6165/vector-search-engine" target="_blank" rel="noopener">GitHub</a>
       </div>
       <div>
@@ -2377,6 +2377,9 @@
           astInput.disabled = false;
           astInput.placeholder = "Ask a question...";
         }
+        if (typeof checkAndResolveCurlNodeId === "function") {
+          checkAndResolveCurlNodeId();
+        }
       }
 
       function setOffline() {
@@ -2472,6 +2475,9 @@
         const randomData = await resp.json();
         const nodeId = randomData.node_id;
         const queryMeta = randomData.metadata || {};
+        if (!hasVerifiedNodeId && nodeId !== undefined) {
+          updateCurlExample(nodeId);
+        }
 
         let similarUrl = (API_BASE ? API_BASE : "") + `/similar/${nodeId}?k=${k}`;
         if (category) {
@@ -2682,13 +2688,71 @@
     })();
 
     // -------------------------------------------------------------------------
-    // Try the API Copy Button Controller
+    // API Docs Links & Dynamic cURL Controller
     // -------------------------------------------------------------------------
+    function initDocsLinks() {
+      const base = (typeof API_BASE === "string" && API_BASE.trim() !== "") ? API_BASE.trim() : "";
+      document.querySelectorAll('a[href*="/docs"]').forEach(a => {
+        a.href = base + "/docs";
+      });
+      document.querySelectorAll('a[href*="/redoc"]').forEach(a => {
+        a.href = base + "/redoc";
+      });
+    }
+
+    let currentCurlNodeId = 1;
+    let hasVerifiedNodeId = false;
+
+    function updateCurlExample(nodeId) {
+      if (nodeId !== undefined && nodeId !== null) {
+        currentCurlNodeId = nodeId;
+      }
+      const codeEl = document.getElementById("curl-code");
+      if (!codeEl) return;
+      const host = (typeof API_BASE === "string" && API_BASE.trim() !== "")
+        ? API_BASE.trim()
+        : window.location.origin;
+      const key = (typeof PUBLIC_KEY === "string" && PUBLIC_KEY.trim() !== "")
+        ? PUBLIC_KEY.trim()
+        : "__PUBLIC_KEY__";
+      codeEl.textContent = `curl -X GET "${host}/similar/${currentCurlNodeId}?k=5" \\\n  -H "X-API-Key: ${key}"`;
+    }
+
+    async function checkAndResolveCurlNodeId() {
+      if (hasVerifiedNodeId) return;
+      const base = (typeof API_BASE === "string" && API_BASE.trim() !== "") ? API_BASE.trim() : "";
+      try {
+        const resp1 = await fetch(base + "/similar/1?k=1", { headers: getHeaders() });
+        if (resp1.ok) {
+          hasVerifiedNodeId = true;
+          updateCurlExample(1);
+          return;
+        }
+      } catch (e) {}
+
+      try {
+        const randResp = await fetch(base + "/demo/random", { headers: getHeaders() });
+        if (randResp.ok) {
+          const randData = await randResp.json();
+          if (randData && randData.node_id !== undefined) {
+            hasVerifiedNodeId = true;
+            updateCurlExample(randData.node_id);
+            return;
+          }
+        }
+      } catch (e) {}
+      updateCurlExample(1);
+    }
+
     (function initApiCopy() {
       const btn = document.getElementById("copy-curl-btn");
       const btnText = document.getElementById("copy-btn-text");
       const statusEl = document.getElementById("copy-status");
       const codeEl = document.getElementById("curl-code");
+
+      initDocsLinks();
+      updateCurlExample(1);
+      checkAndResolveCurlNodeId();
 
       if (!btn || !codeEl) return;
 

@@ -865,6 +865,10 @@ def test_landing_page_and_static_files():
             assert "vsearch — Vector Search Engine" in content
             assert "public-test-key-xyz" in content
             assert "{{ PUBLIC_KEY }}" not in content
+            assert "__PUBLIC_KEY__" not in content
+            assert "__API_BASE__" not in content
+            assert 'href="/docs"' in content
+            assert 'href="/redoc"' in content
             assert "vsearch" in content
             assert "<table" in content
             assert "Pick random item" in content
@@ -1010,6 +1014,10 @@ def test_cors_and_vercel_build():
         assert "api-status-chip" in template_content, "Canonical template must contain status chip"
         assert "API: waking up" in template_content, "Canonical template must contain waking up text"
         assert "35 automated tests" in template_content, "Canonical template must reflect 35 automated tests"
+        assert "onrender.com" not in template_content, "Canonical template must contain no hard-coded onrender.com host"
+        assert "typically a few" in template_content, "Canonical template must contain 'typically a few'"
+        assert "milliseconds (server-side)" in template_content, "Canonical template must contain 'milliseconds (server-side)'"
+        assert "typically a few ms" not in template_content, "Stat text must have no duplicated unit ('ms' and 'milliseconds')"
 
         # -------------------------------------------------------------
         # 3. vercel.json and scripts/build_web.sh Execution Validation
@@ -1124,6 +1132,18 @@ def test_cors_and_vercel_build():
             assert "__PUBLIC_KEY__" not in built_content
             assert "{{" not in built_content
             assert "HAS_ASSISTANT = true" in built_content
+
+            # Docs links in built page must use the API base
+            assert f'href="{dummy_api}/docs"' in built_content, "Docs links in built page must use API base"
+            assert f'href="{dummy_api}/redoc"' in built_content, "ReDoc link in built page must use API base"
+
+            # Curl example in built page must use the API base
+            assert f'curl -X GET "{dummy_api}/similar/1?k=5"' in built_content, "Curl example in built page must use API base"
+
+            # Stat text in built page has no duplicated unit
+            assert "typically a few" in built_content
+            assert "milliseconds (server-side)" in built_content
+            assert "typically a few ms" not in built_content
 
         finally:
             shutil.rmtree(build_test_dir, ignore_errors=True)
