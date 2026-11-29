@@ -1,5 +1,6 @@
 import os
 import sys
+import json
 import shutil
 import tempfile
 import pytest
@@ -884,5 +885,165 @@ def test_landing_page_and_static_files():
         os.environ.pop("VSEARCH_API_KEY", None)
         os.environ.pop("VSEARCH_PUBLIC_KEY", None)
         shutil.rmtree(temp_dir, ignore_errors=True)
+
+def test_cors_and_vercel_build():
+    """Verify Phase 17 CORS policy on API and Vercel static build template validation."""
+    temp_dir = tempfile.mkdtemp()
+    api_app.PERSIST_DIR = temp_dir
+    os.environ["VSEARCH_ALLOW_INSECURE"] = "1"
+    api_app.VSEARCH_ALLOW_INSECURE = True
+
+    app = api_app.app
+    try:
+        # -------------------------------------------------------------
+        # 1. CORS Preflight & Request Handling
+        # -------------------------------------------------------------
+        os.environ["VSEARCH_ALLOWED_ORIGINS"] = "https://vsearch-demo.vercel.app, http://localhost:5173"
+        with TestClient(app) as client:
+            # Preflight OPTIONS with allowed Vercel origin -> 200 with Access-Control-Allow-Origin
+            resp = client.options(
+                "/demo/random",
+                headers={
+                    "Origin": "https://vsearch-demo.vercel.app",
+                    "Access-Control-Request-Method": "GET"
+                }
+            )
+            assert resp.status_code == 200
+            assert resp.headers.get("access-control-allow-origin") == "https://vsearch-demo.vercel.app"
+            assert "GET" in resp.headers.get("access-control-allow-methods", "")
+            assert "POST" in resp.headers.get("access-control-allow-methods", "")
+            # Credentials disallowed
+            assert "access-control-allow-credentials" not in resp.headers
+
+            # Preflight with second allowed local origin -> 200
+            resp_local = client.options(
+                "/similar/1",
+                headers={
+                    "Origin": "http://localhost:5173",
+                    "Access-Control-Request-Method": "GET"
+                }
+            )
+            assert resp_local.status_code == 200
+            assert resp_local.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+            # Preflight with disallowed origin -> 400
+            resp_bad = client.options(
+                "/demo/random",
+                headers={
+                    "Origin": "https://malicious-site.com",
+                    "Access-Control-Request-Method": "GET"
+                }
+            )
+            assert resp_bad.status_code == 400
+            assert "access-control-allow-origin" not in resp_bad.headers
+
+            # Preflight with disallowed HTTP method (DELETE) -> 400
+            resp_bad_method = client.options(
+                "/demo/random",
+                headers={
+                    "Origin": "https://vsearch-demo.vercel.app",
+                    "Access-Control-Request-Method": "DELETE"
+                }
+            )
+            assert resp_bad_method.status_code == 400
+
+            # Preflight with disallowed header (Authorization) -> 400
+            resp_bad_hdr = client.options(
+                "/assistant",
+                headers={
+                    "Origin": "https://vsearch-demo.vercel.app",
+                    "Access-Control-Request-Method": "POST",
+                    "Access-Control-Request-Headers": "Authorization"
+                }
+            )
+            assert resp_bad_hdr.status_code == 400
+
+            # Preflight with allowed headers (Content-Type, X-API-Key) -> 200
+            resp_good_hdr = client.options(
+                "/assistant",
+                headers={
+                    "Origin": "https://vsearch-demo.vercel.app",
+                    "Access-Control-Request-Method": "POST",
+                    "Access-Control-Request-Headers": "Content-Type, X-API-Key"
+                }
+            )
+            assert resp_good_hdr.status_code == 200
+
+            # Simple GET /health with allowed origin -> 200 + CORS header
+            resp_health = client.get("/health", headers={"Origin": "https://vsearch-demo.vercel.app"})
+            assert resp_health.status_code == 200
+            assert resp_health.headers.get("access-control-allow-origin") == "https://vsearch-demo.vercel.app"
+
+            # Simple GET /health with disallowed origin -> 200 but NO CORS header
+            resp_health_bad = client.get("/health", headers={"Origin": "https://malicious-site.com"})
+            assert resp_health_bad.status_code == 200
+            assert "access-control-allow-origin" not in resp_health_bad.headers
+
+            # Unset VSEARCH_ALLOWED_ORIGINS -> allow no cross-origin requests
+            os.environ.pop("VSEARCH_ALLOWED_ORIGINS", None)
+            resp_unset = client.options(
+                "/demo/random",
+                headers={
+                    "Origin": "https://vsearch-demo.vercel.app",
+                    "Access-Control-Request-Method": "GET"
+                }
+            )
+            assert resp_unset.status_code == 400
+
+        # -------------------------------------------------------------
+        # 2. Template Source of Truth Validation
+        # -------------------------------------------------------------
+        # src/vsearch/api/templates/index.html is the single canonical source of truth.
+        # web/index.template.html must NOT exist to prevent drift.
+        canonical_template_path = os.path.join(os.path.dirname(__file__), "..", "src", "vsearch", "api", "templates", "index.html")
+        assert os.path.exists(canonical_template_path), "src/vsearch/api/templates/index.html must exist as source of truth"
+
+        duplicate_template_path = os.path.join(os.path.dirname(__file__), "..", "web", "index.template.html")
+        assert not os.path.exists(duplicate_template_path), "web/index.template.html must not exist (avoid template drift)"
+
+        with open(canonical_template_path, "r", encoding="utf-8") as f:
+            template_content = f.read()
+
+        assert "__API_BASE__" in template_content, "Canonical template must contain __API_BASE__ placeholder"
+        assert "__PUBLIC_KEY__" in template_content, "Canonical template must contain __PUBLIC_KEY__ placeholder"
+        assert "api-status-chip" in template_content, "Canonical template must contain status chip"
+        assert "API: waking up" in template_content, "Canonical template must contain waking up text"
+        assert "35 automated tests" in template_content, "Canonical template must reflect 35 automated tests"
+
+        # -------------------------------------------------------------
+        # 3. vercel.json and Build sed Command Validation
+        # -------------------------------------------------------------
+        vercel_json_path = os.path.join(os.path.dirname(__file__), "..", "vercel.json")
+        assert os.path.exists(vercel_json_path), "vercel.json must exist"
+        with open(vercel_json_path, "r", encoding="utf-8") as f:
+            v_cfg = json.load(f)
+
+        assert v_cfg.get("outputDirectory") == "web"
+        build_cmd = v_cfg.get("buildCommand", "")
+        assert "VSEARCH_API_BASE" in build_cmd
+        assert "VSEARCH_PUBLIC_KEY" in build_cmd
+        assert "src/vsearch/api/templates/index.html" in build_cmd
+        assert "web/index.html" in build_cmd
+        assert "sed" in build_cmd
+
+        # Simulate the sed replacement performed by Vercel build
+        test_api_base = "https://vsearch-backend.onrender.com"
+        test_pub_key = "vsearch_public_demo_xyz789"
+
+        built_output = (
+            template_content.replace("__API_BASE__", test_api_base)
+            .replace("__PUBLIC_KEY__", test_pub_key)
+            .replace("{{ HAS_ASSISTANT }}", "true")
+        )
+        assert test_api_base in built_output
+        assert test_pub_key in built_output
+        assert "__API_BASE__" not in built_output, "Build output must contain no __API_BASE__ placeholder"
+        assert "__PUBLIC_KEY__" not in built_output, "Build output must contain no __PUBLIC_KEY__ placeholder"
+        assert "{{ HAS_ASSISTANT }}" not in built_output, "Build output must contain no {{ HAS_ASSISTANT }} placeholder"
+
+    finally:
+        os.environ.pop("VSEARCH_ALLOWED_ORIGINS", None)
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
 
 

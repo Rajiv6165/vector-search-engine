@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "if [ -z \"$VSEARCH_API_BASE\" ]; then echo \"Error: VSEARCH_API_BASE environment variable is required\" >&2; exit 1; fi && if [ -z \"$VSEARCH_PUBLIC_KEY\" ]; then echo \"Error: VSEARCH_PUBLIC_KEY environment variable is required\" >&2; exit 1; fi && sed -e \"s|__API_BASE__|$VSEARCH_API_BASE|g\" -e \"s|__PUBLIC_KEY__|$VSEARCH_PUBLIC_KEY|g\" -e \"s|{{ HAS_ASSISTANT }}|true|g\" src/vsearch/api/templates/index.html > web/index.html",
+  "outputDirectory": "web"
+}

@@ -825,6 +825,67 @@
       box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
     }
 
+    /* API Status Chip */
+    .api-status-bar {
+      display: flex;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .api-status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      border: 1px solid var(--border-soft);
+      background: rgba(255, 255, 255, 0.04);
+      transition: all 0.25s ease;
+    }
+
+    .api-status-chip.is-waking {
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.08);
+      color: #fbbf24;
+    }
+
+    .api-status-chip.is-ready {
+      border-color: rgba(52, 211, 153, 0.35);
+      background: rgba(52, 211, 153, 0.08);
+      color: #34d399;
+    }
+
+    .api-status-chip.is-offline {
+      border-color: rgba(248, 113, 113, 0.35);
+      background: rgba(248, 113, 113, 0.08);
+      color: #f87171;
+    }
+
+    .status-indicator {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      display: inline-block;
+    }
+
+    .api-status-chip.is-waking .status-indicator {
+      animation: pulse-status-dot 1.4s infinite ease-in-out;
+    }
+
+    @keyframes pulse-status-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.3; transform: scale(0.85); }
+    }
+
+    .btn:disabled, .assistant-send-btn:disabled, .assistant-input:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
     .demo-controls {
       display: grid;
       grid-template-columns: 1fr 140px auto;
@@ -1693,6 +1754,12 @@
       <div id="demo-alert" class="demo-alert demo-alert-warning" role="alert" aria-live="polite"></div>
 
       <div class="demo-card">
+        <div class="api-status-bar">
+          <div id="api-status-chip" class="api-status-chip is-waking" role="status" aria-live="polite">
+            <span class="status-indicator"></span>
+            <span id="api-status-text">API: waking up (free server, up to a minute)</span>
+          </div>
+        </div>
         <div class="demo-controls">
           <div class="field-group">
             <label for="category-select" class="field-label">Filter by Category</label>
@@ -1898,7 +1965,7 @@
           </tr>
           <tr>
             <td><strong>Automated Test Suite</strong></td>
-            <td><strong>34 automated tests</strong> verified across engine subsystems</td>
+            <td><strong>35 automated tests</strong> verified across engine subsystems</td>
             <td>Covers crash recovery, concurrency, and native-vs-Python parity</td>
           </tr>
         </tbody>
@@ -2006,7 +2073,8 @@
        Client JavaScript
        ========================================================================= -->
   <script>
-    const PUBLIC_KEY = "{{ PUBLIC_KEY }}";
+    const PUBLIC_KEY = "__PUBLIC_KEY__";
+    const API_BASE = "__API_BASE__";
     const HAS_ASSISTANT = {{ HAS_ASSISTANT }};
 
     function getHeaders() {
@@ -2250,6 +2318,101 @@
       if (el) el.style.display = "none";
     }
 
+    // -------------------------------------------------------------------------
+    // API Warm-up & Health Polling Controller
+    // -------------------------------------------------------------------------
+    let isApiReady = false;
+
+    (function initApiWarmup() {
+      const chip = document.getElementById("api-status-chip");
+      const chipText = document.getElementById("api-status-text");
+      const btnRandom = document.getElementById("btn-random");
+      const astBtn = document.getElementById("ast-btn");
+      const astInput = document.getElementById("ast-input");
+
+      // Initial state: buttons disabled while waking
+      if (btnRandom) {
+        btnRandom.disabled = true;
+        btnRandom.setAttribute("aria-disabled", "true");
+      }
+      if (astBtn) {
+        astBtn.disabled = true;
+        astBtn.setAttribute("aria-disabled", "true");
+      }
+      if (astInput) {
+        astInput.disabled = true;
+        astInput.placeholder = "API waking up...";
+      }
+
+      const healthUrl = (API_BASE ? API_BASE : "") + "/health";
+
+      // 1. Fire wake-up ping (mode: "no-cors")
+      try {
+        fetch(healthUrl, { mode: "no-cors", cache: "no-cache" }).catch(() => {});
+      } catch (e) {}
+
+      // 2. Poll /health every 3s up to 90s (30 attempts)
+      let pollCount = 0;
+      const maxPolls = 30;
+
+      function setReady() {
+        if (isApiReady) return;
+        isApiReady = true;
+        if (chip) {
+          chip.classList.remove("is-waking", "is-offline");
+          chip.classList.add("is-ready");
+        }
+        if (chipText) {
+          chipText.textContent = "API: ready";
+        }
+        if (btnRandom) {
+          btnRandom.disabled = false;
+          btnRandom.removeAttribute("aria-disabled");
+        }
+        if (astBtn) {
+          astBtn.disabled = false;
+          astBtn.removeAttribute("aria-disabled");
+        }
+        if (astInput) {
+          astInput.disabled = false;
+          astInput.placeholder = "Ask a question...";
+        }
+      }
+
+      function setOffline() {
+        if (chip) {
+          chip.classList.remove("is-waking", "is-ready");
+          chip.classList.add("is-offline");
+        }
+        if (chipText) {
+          chipText.textContent = "API: offline";
+        }
+        showDemoAlert("The API server is taking longer than expected to wake up. Please wait a moment and refresh.", true);
+      }
+
+      async function pollHealth() {
+        if (isApiReady) return;
+        pollCount++;
+        try {
+          const resp = await fetch(healthUrl, { cache: "no-cache" });
+          if (resp.ok) {
+            setReady();
+            return;
+          }
+        } catch (err) {
+          // Server still booting up
+        }
+
+        if (pollCount >= maxPolls) {
+          setOffline();
+        } else {
+          setTimeout(pollHealth, 3000);
+        }
+      }
+
+      pollHealth();
+    })();
+
     async function pickRandomAndSearch() {
       const btn = document.getElementById("btn-random");
       const catSelect = document.getElementById("category-select");
@@ -2268,7 +2431,7 @@
       }, 4000);
 
       try {
-        let randomUrl = "/demo/random";
+        let randomUrl = (API_BASE ? API_BASE : "") + "/demo/random";
         if (category) {
           randomUrl += `?category=${encodeURIComponent(category)}`;
         }
@@ -2310,7 +2473,7 @@
         const nodeId = randomData.node_id;
         const queryMeta = randomData.metadata || {};
 
-        let similarUrl = `/similar/${nodeId}?k=${k}`;
+        let similarUrl = (API_BASE ? API_BASE : "") + `/similar/${nodeId}?k=${k}`;
         if (category) {
           similarUrl += `&category=${encodeURIComponent(category)}`;
         }
@@ -2341,7 +2504,7 @@
         showDemoAlert(`Unexpected error: ${err.message}`, true);
       } finally {
         if (btn) {
-          btn.disabled = false;
+          btn.disabled = !isApiReady;
           btn.textContent = "Pick random item";
         }
       }
@@ -2652,7 +2815,7 @@
         if (statusEl) statusEl.textContent = "Generating response...";
 
         try {
-          const resp = await fetch("/assistant", {
+          const resp = await fetch((API_BASE ? API_BASE : "") + "/assistant", {
             method: "POST",
             headers: getHeaders(),
             body: JSON.stringify({ question: q, context: currentContext })
@@ -2680,13 +2843,13 @@
         } catch (err) {
           showAstAlert(`Failed to contact assistant: ${err.message}`);
         } finally {
-          if (input) input.disabled = false;
+          if (input) input.disabled = !isApiReady;
           if (btn) {
-            btn.disabled = false;
+            btn.disabled = !isApiReady;
             btn.textContent = "Ask";
           }
           if (statusEl) statusEl.textContent = "";
-          if (input) input.focus();
+          if (input && isApiReady) input.focus();
         }
       }
 

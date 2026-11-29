@@ -14,7 +14,7 @@ All runtime behavior is governed via environment variables.
 | `VSEARCH_DATA_DIR` | `./vsearch_data` | Valid filesystem path | Directory storing Write-Ahead Log (WAL), snapshot checkpoints, and memory-mapped vector files. (Aliases `VSEARCH_PERSIST_DIR` for backward compatibility). |
 | `VSEARCH_API_KEY` | `None` (fails closed) | String | **Write API Key**. Required for state-modifying operations (`POST /vectors`, `POST /vectors/batch`, `DELETE /vectors/{id}`). Also permits read queries. Refuses to start if unset unless `VSEARCH_ALLOW_INSECURE=1`. |
 | `VSEARCH_READ_KEY` | `None` (unauthenticated) | String | **Read API Key**. Permits read-only operations (`POST /search`, `POST /search/batch`, `GET /stats`, `GET /similar/{id}`, `GET /demo/random`). Strictly rejected on write endpoints with HTTP 401. |
-| `VSEARCH_PUBLIC_KEY` | `None` (empty) | String | **Public Demo Key**. Injected into the `GET /` frontend demo to authenticate `/similar/{id}` and `/demo/random` requests. Visible to visitors inspecting browser network traffic; strictly denied write access and rejected on `/search`, `/search/batch`, and `/stats` with HTTP 401. |
+| `VSEARCH_PUBLIC_KEY` | `None` (empty) | String | **Public Demo Key**. Injected into the `GET /` frontend demo to authenticate `/similar/{id}` and `/demo/random` requests. Visible to visitors inspecting browser network traffic; strictly denied write access and rejected on `/search`, `/search/batch`, and `/stats` with HTTP 401. Standard keys generated via `secrets.token_urlsafe(32)` use `[a-zA-Z0-9_-]`. **Important**: In Vercel static builds, `sed` uses `|` as delimiter; never include `|`, `&`, or `\` in any future public key or URL. |
 | `VSEARCH_ALLOW_INSECURE` | `0` | `0`, `1` | If `1`, permits unauthenticated local development without setting `VSEARCH_API_KEY`. Defaults to `0` (fails closed). |
 | `VSEARCH_MAX_VECTORS` | `None` (unlimited) | Positive integer | Hard limit on indexed vectors. When reached, further inserts return HTTP 400. |
 | `VSEARCH_MAX_K` | `1000` | Positive integer | Maximum nearest neighbors ($k$) allowed per search request. Requests exceeding this return HTTP 400. |
@@ -24,6 +24,7 @@ All runtime behavior is governed via environment variables.
 | `VSEARCH_RATE_LIMIT_RPS` | `100` | Positive integer | Sliding-window per-IP rate limit on `/search` and `/search/batch`. Returns HTTP 429 Too Many Requests if exceeded. |
 | `VSEARCH_SEED_ON_START` | `0` | `0`, `1` | If `1`, automatically generates and seeds ~20,000 clustered demo vectors on startup (ideal for ephemeral cloud tiers). |
 | `VSEARCH_SNAPSHOT_INTERVAL`| `300` (seconds) | Positive integer | Background periodic snapshot checkpoint interval in seconds. |
+| `VSEARCH_ALLOWED_ORIGINS` | `None` (disallowed) | Comma-separated URLs | Allowed CORS origins for cross-origin requests (e.g. `https://vsearch.vercel.app`). Wildcards (`*`) are disallowed. If unset or empty, all cross-origin requests are blocked. |
 | `GROQ_API_KEY` | `None` (disabled) | String | API key for Groq Cloud. Used by server-side `POST /assistant`. If omitted, assistant returns HTTP 503 and chat box is hidden. |
 | `GROQ_MODEL` | `openai/gpt-oss-20b` | String | Model identifier for Groq chat completions. |
 | `ASSISTANT_DAILY_CAP` | `300` | Positive integer | Global daily query cap across all visitors for the AI assistant. Resets daily (UTC). |
@@ -198,6 +199,26 @@ Render allows instantaneous Docker deployments connected directly to GitHub.
    - Enter secret values for `VSEARCH_API_KEY` and `VSEARCH_READ_KEY`.
    - Click **Apply**.
    > *Note on Render Free Tier*: Persistent disks require a paid Starter instance. On the Free tier, setting `VSEARCH_SEED_ON_START=1` ensures the 20,000-vector demo dataset is automatically generated on cold-start boots.
+
+### Option C: Vercel (Static Frontend) + Render (API Backend)
+
+To eliminate cold-start wait times for first-time visitors, the landing page and live demo can be hosted statically on Vercel's global CDN while connecting to the `vsearch` API running on Render.
+
+1. **Configure CORS on Render**:
+   - In the Render Dashboard, add `VSEARCH_ALLOWED_ORIGINS` with your Vercel deployment URL (e.g. `https://vsearch-engine.vercel.app` or custom domain).
+   - Wildcards (`*`) are disallowed; multiple origins may be comma-separated.
+
+2. **Deploy to Vercel**:
+   - In the Vercel Dashboard, import the repository.
+   - Set the following Environment Variables in the project settings:
+     - `VSEARCH_API_BASE`: Full Render API URL without a trailing slash (e.g. `https://vsearch-demo.onrender.com`).
+     - `VSEARCH_PUBLIC_KEY`: The public demo key matching `VSEARCH_PUBLIC_KEY` on Render.
+   - Vercel automatically reads `vercel.json` and runs the build command:
+     ```bash
+     sed -e "s|__API_BASE__|$VSEARCH_API_BASE|g" -e "s|__PUBLIC_KEY__|$VSEARCH_PUBLIC_KEY|g" -e "s|{{ HAS_ASSISTANT }}|true|g" src/vsearch/api/templates/index.html > web/index.html
+     ```
+   - **Important**: Because the build command uses `|` as the `sed` delimiter, keys and URLs must not contain `|`, `&`, or `\`. Keys generated with Python's standard `secrets.token_urlsafe(32)` are strictly URL-safe (`[a-zA-Z0-9_-]`) and completely compatible.
+   - `src/vsearch/api/templates/index.html` is the single canonical source of truth for both Render and Vercel.
 
 ---
 

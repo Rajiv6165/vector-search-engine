@@ -31,6 +31,8 @@ services:
         sync: false
       - key: VSEARCH_PUBLIC_KEY
         sync: false
+      - key: VSEARCH_ALLOWED_ORIGINS
+        sync: false
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL

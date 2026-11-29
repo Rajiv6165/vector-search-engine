@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from typing import Optional, Dict, Any, List
 
 from fastapi import FastAPI, HTTPException, Security, Depends, Request, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -327,6 +328,8 @@ def render_demo_html(public_key: str = "", has_groq: bool = False) -> str:
         with open(TEMPLATE_PATH, "r", encoding="utf-8") as f:
             content = f.read()
             content = content.replace("{{ PUBLIC_KEY }}", public_key or "")
+            content = content.replace("__PUBLIC_KEY__", public_key or "")
+            content = content.replace("__API_BASE__", "")
             content = content.replace("{{ HAS_ASSISTANT }}", "true" if has_groq else "false")
             return content
     return "<html><body><h1>vsearch demo</h1><p>Demo template not found.</p></body></html>"
@@ -466,6 +469,34 @@ class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 app.add_middleware(RequestSizeLimitMiddleware, max_bytes=MAX_REQUEST_BYTES)
+
+# ---------------------------------------------------------------------------
+# Phase 17: Cross-Origin Resource Sharing (CORS)
+# ---------------------------------------------------------------------------
+def get_allowed_origins() -> list[str]:
+    raw = os.getenv("VSEARCH_ALLOWED_ORIGINS", "")
+    return [o.strip() for o in raw.split(",") if o.strip() and o.strip() != "*"]
+
+class DynamicAllowedOrigins:
+    """Dynamic origin collection reading VSEARCH_ALLOWED_ORIGINS without wildcard support."""
+    def __contains__(self, origin: object) -> bool:
+        if not isinstance(origin, str):
+            return False
+        return origin in get_allowed_origins()
+
+    def __iter__(self):
+        return iter(get_allowed_origins())
+
+    def __len__(self):
+        return len(get_allowed_origins())
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=DynamicAllowedOrigins(),
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-API-Key"],
+    allow_credentials=False,
+)
 
 def _get_current_dim() -> int:
     if index is None:

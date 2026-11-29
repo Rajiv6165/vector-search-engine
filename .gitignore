@@ -228,3 +228,6 @@ benchmarks/data/
 *.npy
 vsearch_data/
 
+# Static site generated files
+web/index.html
+
