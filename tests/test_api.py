@@ -1,6 +1,7 @@
 import os
 import sys
 import json
+import subprocess
 import shutil
 import tempfile
 import pytest
@@ -1011,7 +1012,7 @@ def test_cors_and_vercel_build():
         assert "35 automated tests" in template_content, "Canonical template must reflect 35 automated tests"
 
         # -------------------------------------------------------------
-        # 3. vercel.json and Build sed Command Validation
+        # 3. vercel.json and scripts/build_web.sh Execution Validation
         # -------------------------------------------------------------
         vercel_json_path = os.path.join(os.path.dirname(__file__), "..", "vercel.json")
         assert os.path.exists(vercel_json_path), "vercel.json must exist"
@@ -1020,26 +1021,112 @@ def test_cors_and_vercel_build():
 
         assert v_cfg.get("outputDirectory") == "web"
         build_cmd = v_cfg.get("buildCommand", "")
-        assert "VSEARCH_API_BASE" in build_cmd
-        assert "VSEARCH_PUBLIC_KEY" in build_cmd
-        assert "src/vsearch/api/templates/index.html" in build_cmd
-        assert "web/index.html" in build_cmd
-        assert "sed" in build_cmd
+        assert build_cmd == "sh scripts/build_web.sh"
+        assert len(build_cmd) <= 256, "Vercel buildCommand must be under 256 characters"
 
-        # Simulate the sed replacement performed by Vercel build
-        test_api_base = "https://vsearch-backend.onrender.com"
-        test_pub_key = "vsearch_public_demo_xyz789"
+        # Locate POSIX sh executable (sh on PATH or Git for Windows sh.exe)
+        sh_bin = shutil.which("sh")
+        if not sh_bin:
+            for candidate in [
+                r"C:\Program Files\Git\bin\sh.exe",
+                r"C:\Program Files\Git\usr\bin\sh.exe",
+                r"C:\Program Files (x86)\Git\bin\sh.exe",
+            ]:
+                if os.path.isfile(candidate):
+                    sh_bin = candidate
+                    break
+        assert sh_bin is not None, "POSIX sh must be available to test build_web.sh"
 
-        built_output = (
-            template_content.replace("__API_BASE__", test_api_base)
-            .replace("__PUBLIC_KEY__", test_pub_key)
-            .replace("{{ HAS_ASSISTANT }}", "true")
-        )
-        assert test_api_base in built_output
-        assert test_pub_key in built_output
-        assert "__API_BASE__" not in built_output, "Build output must contain no __API_BASE__ placeholder"
-        assert "__PUBLIC_KEY__" not in built_output, "Build output must contain no __PUBLIC_KEY__ placeholder"
-        assert "{{ HAS_ASSISTANT }}" not in built_output, "Build output must contain no {{ HAS_ASSISTANT }} placeholder"
+        # Set up a dedicated temporary workspace for running build_web.sh
+        build_test_dir = tempfile.mkdtemp()
+        try:
+            # Recreate source directory structure
+            dest_tpl_dir = os.path.join(build_test_dir, "src", "vsearch", "api", "templates")
+            os.makedirs(dest_tpl_dir, exist_ok=True)
+            shutil.copy2(canonical_template_path, os.path.join(dest_tpl_dir, "index.html"))
+
+            dest_scripts_dir = os.path.join(build_test_dir, "scripts")
+            os.makedirs(dest_scripts_dir, exist_ok=True)
+            src_script = os.path.join(os.path.dirname(__file__), "..", "scripts", "build_web.sh")
+            dest_script = os.path.join(dest_scripts_dir, "build_web.sh")
+            shutil.copy2(src_script, dest_script)
+
+            base_env = os.environ.copy()
+
+            # Test failure: Missing VSEARCH_API_BASE
+            env_missing_base = base_env.copy()
+            env_missing_base.pop("VSEARCH_API_BASE", None)
+            env_missing_base["VSEARCH_PUBLIC_KEY"] = "dummy_key_123"
+            proc_missing_base = subprocess.run(
+                [sh_bin, "scripts/build_web.sh"],
+                cwd=build_test_dir,
+                env=env_missing_base,
+                capture_output=True,
+                text=True
+            )
+            assert proc_missing_base.returncode != 0
+            assert "VSEARCH_API_BASE" in proc_missing_base.stderr
+
+            # Test failure: Missing VSEARCH_PUBLIC_KEY
+            env_missing_key = base_env.copy()
+            env_missing_key["VSEARCH_API_BASE"] = "https://dummy-api.example.com"
+            env_missing_key.pop("VSEARCH_PUBLIC_KEY", None)
+            proc_missing_key = subprocess.run(
+                [sh_bin, "scripts/build_web.sh"],
+                cwd=build_test_dir,
+                env=env_missing_key,
+                capture_output=True,
+                text=True
+            )
+            assert proc_missing_key.returncode != 0
+            assert "VSEARCH_PUBLIC_KEY" in proc_missing_key.stderr
+
+            # Test failure: Forbidden character '|' in key (must fail and never print the key)
+            forbidden_key = "dummy|forbidden_key"
+            env_forbidden = base_env.copy()
+            env_forbidden["VSEARCH_API_BASE"] = "https://dummy-api.example.com"
+            env_forbidden["VSEARCH_PUBLIC_KEY"] = forbidden_key
+            proc_forbidden = subprocess.run(
+                [sh_bin, "scripts/build_web.sh"],
+                cwd=build_test_dir,
+                env=env_forbidden,
+                capture_output=True,
+                text=True
+            )
+            assert proc_forbidden.returncode != 0
+            assert "forbidden" in proc_forbidden.stderr.lower() or "invalid" in proc_forbidden.stderr.lower()
+            assert forbidden_key not in proc_forbidden.stderr
+            assert forbidden_key not in proc_forbidden.stdout
+
+            # Test success: Valid dummy parameters
+            dummy_api = "https://vsearch-dummy.onrender.com"
+            dummy_key = "vsearch_public_dummy_valid_123"
+            env_valid = base_env.copy()
+            env_valid["VSEARCH_API_BASE"] = dummy_api
+            env_valid["VSEARCH_PUBLIC_KEY"] = dummy_key
+            proc_valid = subprocess.run(
+                [sh_bin, "scripts/build_web.sh"],
+                cwd=build_test_dir,
+                env=env_valid,
+                capture_output=True,
+                text=True
+            )
+            assert proc_valid.returncode == 0
+            out_html_path = os.path.join(build_test_dir, "web", "index.html")
+            assert os.path.exists(out_html_path), "web/index.html must be generated"
+
+            with open(out_html_path, "r", encoding="utf-8") as f:
+                built_content = f.read()
+
+            assert dummy_api in built_content
+            assert dummy_key in built_content
+            assert "__API_BASE__" not in built_content
+            assert "__PUBLIC_KEY__" not in built_content
+            assert "{{" not in built_content
+            assert "HAS_ASSISTANT = true" in built_content
+
+        finally:
+            shutil.rmtree(build_test_dir, ignore_errors=True)
 
     finally:
         os.environ.pop("VSEARCH_ALLOWED_ORIGINS", None)
