@@ -445,7 +445,7 @@ def test_demo_endpoints():
         assert "Pick random item" in html_content
         assert "/docs" in html_content
         assert "20,000" in html_content
-        assert "synthetic 64-d vectors" in html_content
+        assert "Demo data is synthetic" in html_content
         assert "public-key-123" in html_content
 
         # 2. Auth: verify_demo_key vs verify_write_key
@@ -1015,9 +1015,14 @@ def test_cors_and_vercel_build():
         assert "API: waking up" in template_content, "Canonical template must contain waking up text"
         assert "35 automated tests" in template_content, "Canonical template must reflect 35 automated tests"
         assert "onrender.com" not in template_content, "Canonical template must contain no hard-coded onrender.com host"
-        assert "typically a few" in template_content, "Canonical template must contain 'typically a few'"
-        assert "milliseconds (server-side)" in template_content, "Canonical template must contain 'milliseconds (server-side)'"
-        assert "typically a few ms" not in template_content, "Stat text must have no duplicated unit ('ms' and 'milliseconds')"
+        assert "A few ms to tens of ms" in template_content, "Canonical template must contain 'A few ms to tens of ms'"
+        assert "on the free demo server, server-side (measured live in the demo below)" in template_content
+        assert "Brute-force exact fallback activated at or below <strong>2,000 matches</strong>" in template_content
+        assert "Avoids the recall drop that narrow filters cause in graph search" in template_content
+        assert "avoiding a scan of every item" in template_content
+        assert "On Windows PowerShell use curl.exe" in template_content
+        assert 'curl "__API_BASE__/similar/1?k=5" -H "X-API-Key: __PUBLIC_KEY__"' in template_content
+        assert "rel=\"noopener noreferrer\"" in template_content
 
         # -------------------------------------------------------------
         # 3. vercel.json and scripts/build_web.sh Execution Validation
@@ -1133,17 +1138,22 @@ def test_cors_and_vercel_build():
             assert "{{" not in built_content
             assert "HAS_ASSISTANT = true" in built_content
 
-            # Docs links in built page must use the API base
+            # Docs links in built page must use the API base without double prefix
             assert f'href="{dummy_api}/docs"' in built_content, "Docs links in built page must use API base"
             assert f'href="{dummy_api}/redoc"' in built_content, "ReDoc link in built page must use API base"
+            assert f'{dummy_api}{dummy_api}' not in built_content, "Docs links must never have a double prefix"
+            assert "https://https://" not in built_content, "No double scheme prefix allowed"
 
-            # Curl example in built page must use the API base
-            assert f'curl -X GET "{dummy_api}/similar/1?k=5"' in built_content, "Curl example in built page must use API base"
+            # Curl example in built page must be single line without -X GET
+            expected_curl = f'curl "{dummy_api}/similar/1?k=5" -H "X-API-Key: {dummy_key}"'
+            assert expected_curl in built_content, "Curl example in built page must be single line without -X GET"
 
-            # Stat text in built page has no duplicated unit
-            assert "typically a few" in built_content
-            assert "milliseconds (server-side)" in built_content
-            assert "typically a few ms" not in built_content
+            # Stat 2 text in built page
+            assert "A few ms to tens of ms" in built_content
+            assert "on the free demo server, server-side (measured live in the demo below)" in built_content
+            assert "On Windows PowerShell use curl.exe" in built_content
+            assert "avoiding a scan of every item" in built_content
+            assert "Avoids the recall drop that narrow filters cause in graph search" in built_content
 
         finally:
             shutil.rmtree(build_test_dir, ignore_errors=True)

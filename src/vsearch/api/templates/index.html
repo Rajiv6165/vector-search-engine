@@ -104,6 +104,7 @@
       box-sizing: border-box;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
     }
 
     body {
@@ -1037,6 +1038,18 @@
       border-bottom: none;
     }
 
+    .clickable-row {
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .clickable-row:hover {
+      background: rgba(255, 255, 255, 0.06) !important;
+    }
+    .clickable-row:focus-visible {
+      outline: 2px solid rgba(110, 140, 255, 0.8);
+      outline-offset: -2px;
+    }
+
     .demo-table td {
       color: #eaeaea;
       font-variant-numeric: tabular-nums;
@@ -1265,9 +1278,6 @@
       background: rgba(10, 10, 10, 0.72);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      overflow: hidden;
     }
 
     .benchmarks-table th, .benchmarks-table td {
@@ -1648,11 +1658,11 @@
         <a href="#demo" class="hero-nav-link hero-nav-item hero-item-1">Demo</a>
         <a href="#how" class="hero-nav-link hero-nav-item hero-item-2">How it works</a>
         <a href="#benchmarks" class="hero-nav-link hero-nav-item hero-item-3">Benchmarks</a>
-        <a href="__API_BASE__/docs" target="_blank" class="hero-nav-link hero-nav-item hero-item-4">API Docs</a>
+        <a href="__API_BASE__/docs" target="_blank" rel="noopener noreferrer" class="hero-nav-link hero-nav-item hero-item-4">API Docs</a>
       </div>
 
       <div class="hero-actions">
-        <a href="https://github.com/Rajiv6165/vector-search-engine" target="_blank" rel="noopener" class="hero-btn-ghost">GitHub</a>
+        <a href="https://github.com/Rajiv6165/vector-search-engine" target="_blank" rel="noopener noreferrer" class="hero-btn-ghost">GitHub</a>
         <a href="#demo" class="hero-btn-solid">
           <span>Try the demo</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -1674,8 +1684,8 @@
         <a href="#demo" class="hero-dropdown-link" role="menuitem">Demo</a>
         <a href="#how" class="hero-dropdown-link" role="menuitem">How it works</a>
         <a href="#benchmarks" class="hero-dropdown-link" role="menuitem">Benchmarks</a>
-        <a href="__API_BASE__/docs" target="_blank" class="hero-dropdown-link" role="menuitem">API Docs</a>
-        <a href="https://github.com/Rajiv6165/vector-search-engine" target="_blank" rel="noopener" class="hero-dropdown-link" role="menuitem">GitHub</a>
+        <a href="__API_BASE__/docs" target="_blank" rel="noopener noreferrer" class="hero-dropdown-link" role="menuitem">API Docs</a>
+        <a href="https://github.com/Rajiv6165/vector-search-engine" target="_blank" rel="noopener noreferrer" class="hero-dropdown-link" role="menuitem">GitHub</a>
         <a href="#demo" class="hero-dropdown-btn" role="menuitem">
           <span>Try the demo</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -1709,7 +1719,7 @@
             <polyline points="12 5 19 12 12 19"></polyline>
           </svg>
         </a>
-        <a href="https://github.com/Rajiv6165/vector-search-engine" target="_blank" rel="noopener" class="btn-hero-ghost">
+        <a href="https://github.com/Rajiv6165/vector-search-engine" target="_blank" rel="noopener noreferrer" class="btn-hero-ghost">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
           </svg>
@@ -1730,8 +1740,8 @@
           <span class="stat-desc">demo vectors loaded</span>
         </div>
         <div class="stat-item">
-          <span class="stat-value">typically a few</span>
-          <span class="stat-desc">milliseconds (server-side)</span>
+          <span class="stat-value">A few ms to tens of ms</span>
+          <span class="stat-desc">on the free demo server, server-side (measured live in the demo below)</span>
         </div>
         <div class="stat-item">
           <span class="stat-value">96.1–100%</span>
@@ -1775,7 +1785,7 @@
 
           <div class="field-group">
             <label for="k-input" class="field-label">Neighbours (k)</label>
-            <input id="k-input" type="number" min="1" max="100" value="10" class="num-input" />
+            <input id="k-input" type="number" min="1" max="99" value="10" class="num-input" />
           </div>
 
           <button id="btn-random" class="btn btn-solid" style="height: 40px;" onclick="pickRandomAndSearch()">
@@ -1803,9 +1813,14 @@
           </div>
           <div class="telemetry-item">
             <span class="telemetry-label">Search path:</span>
-            <span id="telemetry-path" class="badge-path badge-graph">Graph search</span>
+            <span id="telemetry-path" class="badge-path badge-graph" title="Graph search: answered through the HNSW graph. Exact fallback: used when a filter matches 2,000 items or fewer.">Graph search</span>
+          </div>
+          <div class="telemetry-path-note" style="font-size: 11.5px; color: var(--muted); width: 100%; margin-top: 4px;">
+            Graph search: answered through the HNSW graph. Exact fallback: used when a filter matches 2,000 items or fewer.
           </div>
         </div>
+
+        <div id="results-label" class="results-heading" style="font-size: 14px; font-weight: 600; color: #ffffff; margin: 16px 0 8px 0; display: none;" aria-live="polite">Query plus 10 nearest neighbours</div>
 
         <!-- Results Table -->
         <div class="table-wrapper">
@@ -1830,7 +1845,7 @@
         </div>
 
         <p class="demo-note">
-          Demo data is synthetic 64-d vectors and resets when the free server restarts.
+          Demo data is synthetic: each item has a random cluster, price and rating. Distance is Euclidean (L2); smaller means more similar.
         </p>
       </div>
     </div>
@@ -1927,7 +1942,7 @@
           </div>
           <h3 class="how-card-title">3. Jump to the closest ones instead of checking everything</h3>
           <p class="how-card-desc">
-            Greedy beam search navigates directly to the target neighborhood in logarithmic steps, avoiding exhaustive scans across millions of items.
+            Greedy beam search navigates directly to the target neighborhood in logarithmic steps, avoiding a scan of every item.
           </p>
         </div>
       </div>
@@ -1944,32 +1959,34 @@
         <p class="section-subtitle">Real verified benchmark figures from test suites and SIFT evaluations.</p>
       </div>
 
-      <table class="benchmarks-table" aria-label="Engine benchmarks summary">
-        <thead>
-          <tr>
-            <th scope="col">Benchmark Condition</th>
-            <th scope="col">Evaluation & Result</th>
-            <th scope="col">Execution Guarantee</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Filtered Search (100K SIFT)</strong></td>
-            <td>Tested across 8 conditions (128-d vectors) with recall@10 between <strong>96.1% and 100%</strong> (local benchmark on 100K SIFT vectors, not the free demo server)</td>
-            <td>In-graph traversal with adaptive budget scaling</td>
-          </tr>
-          <tr>
-            <td><strong>Low-Selectivity Fallback</strong></td>
-            <td>Brute-force exact fallback activated below <strong>2,000 matches</strong></td>
-            <td>Eliminates recall collapse under restrictive filters</td>
-          </tr>
-          <tr>
-            <td><strong>Automated Test Suite</strong></td>
-            <td><strong>35 automated tests</strong> verified across engine subsystems</td>
-            <td>Covers crash recovery, concurrency, and native-vs-Python parity</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-wrapper">
+        <table class="benchmarks-table" aria-label="Engine benchmarks summary">
+          <thead>
+            <tr>
+              <th scope="col">Benchmark Condition</th>
+              <th scope="col">Evaluation & Result</th>
+              <th scope="col">Execution Guarantee</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Filtered Search (100K SIFT)</strong></td>
+              <td>Tested across 8 conditions (128-d vectors) with recall@10 between <strong>96.1% and 100%</strong> (local benchmark on 100K SIFT vectors, not the free demo server)</td>
+              <td>In-graph traversal with adaptive budget scaling</td>
+            </tr>
+            <tr>
+              <td><strong>Low-Selectivity Fallback</strong></td>
+              <td>Brute-force exact fallback activated at or below <strong>2,000 matches</strong></td>
+              <td>Avoids the recall drop that narrow filters cause in graph search</td>
+            </tr>
+            <tr>
+              <td><strong>Automated Test Suite</strong></td>
+              <td><strong>35 automated tests</strong> verified across engine subsystems</td>
+              <td>Covers crash recovery, concurrency, and native-vs-Python parity</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <div class="benchmarks-caption">
         Benchmarks were run locally, not on the free demo server.
       </div>
@@ -1997,10 +2014,9 @@
             <span id="copy-btn-text">Copy</span>
           </button>
         </div>
-        <pre class="api-code"><code id="curl-code">curl -X GET "__API_BASE__/similar/1?k=5" \
-  -H "X-API-Key: __PUBLIC_KEY__"</code></pre>
+        <pre class="api-code"><code id="curl-code">curl "__API_BASE__/similar/1?k=5" -H "X-API-Key: __PUBLIC_KEY__"</code></pre>
         <div class="api-footer">
-          <span class="api-note">Read-only demo key, rate limited.</span>
+          <span class="api-note">Read-only demo key, rate limited. On Windows PowerShell use curl.exe</span>
           <span id="copy-status" class="copy-status" aria-live="polite"></span>
         </div>
       </div>
@@ -2059,12 +2075,12 @@
   <footer class="site-footer">
     <div class="container footer-content">
       <div class="footer-links">
-        <a href="__API_BASE__/docs" target="_blank">Interactive Docs (/docs)</a>
-        <a href="__API_BASE__/redoc" target="_blank">ReDoc (/redoc)</a>
-        <a href="https://github.com/Rajiv6165/vector-search-engine" target="_blank" rel="noopener">GitHub</a>
+        <a href="__API_BASE__/docs" target="_blank" rel="noopener noreferrer">Interactive Docs (/docs)</a>
+        <a href="__API_BASE__/redoc" target="_blank" rel="noopener noreferrer">ReDoc (/redoc)</a>
+        <a href="https://github.com/Rajiv6165/vector-search-engine" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
       <div>
-        Built by <a href="https://github.com/Rajiv6165" target="_blank" rel="noopener" class="portfolio-link">Rajiv</a>
+        Built by <a href="https://github.com/Rajiv6165" target="_blank" rel="noopener noreferrer" class="portfolio-link">Rajiv</a>
       </div>
     </div>
   </footer>
@@ -2421,7 +2437,13 @@
       const catSelect = document.getElementById("category-select");
       const kInput = document.getElementById("k-input");
       const category = catSelect ? catSelect.value : "";
-      const k = parseInt(kInput ? kInput.value : 10, 10) || 10;
+      let k = parseInt(kInput ? kInput.value : 10, 10) || 10;
+      if (k < 1) k = 1;
+      if (k > 99) {
+        k = 99;
+        if (kInput) kInput.value = 99;
+      }
+      const requestK = Math.min(k + 1, 100);
 
       if (btn) {
         btn.disabled = true;
@@ -2479,7 +2501,7 @@
           updateCurlExample(nodeId);
         }
 
-        let similarUrl = (API_BASE ? API_BASE : "") + `/similar/${nodeId}?k=${k}`;
+        let similarUrl = (API_BASE ? API_BASE : "") + `/similar/${nodeId}?k=${requestK}`;
         if (category) {
           similarUrl += `&category=${encodeURIComponent(category)}`;
         }
@@ -2516,6 +2538,41 @@
       }
     }
 
+    async function searchSimilarForNode(nodeId, queryMeta) {
+      if (!isApiReady) return;
+      const catSelect = document.getElementById("category-select");
+      const kInput = document.getElementById("k-input");
+      const category = catSelect ? catSelect.value : "";
+      let k = parseInt(kInput ? kInput.value : 10, 10) || 10;
+      if (k < 1) k = 1;
+      if (k > 99) {
+        k = 99;
+        if (kInput) kInput.value = 99;
+      }
+      const requestK = Math.min(k + 1, 100);
+
+      hideDemoAlert();
+      let similarUrl = (API_BASE ? API_BASE : "") + `/similar/${nodeId}?k=${requestK}`;
+      if (category) {
+        similarUrl += `&category=${encodeURIComponent(category)}`;
+      }
+
+      const tStart = performance.now();
+      try {
+        const simResp = await fetch(similarUrl, { headers: getHeaders() });
+        const roundTripMs = performance.now() - tStart;
+        if (!simResp.ok) {
+          showDemoAlert(`Error searching similar items: HTTP ${simResp.status} ${simResp.statusText}`, true);
+          return;
+        }
+        const simData = await simResp.json();
+        renderResults(nodeId, queryMeta || {}, simData, roundTripMs);
+        updateCurlExample(nodeId);
+      } catch (err) {
+        showDemoAlert(`Network error while searching for nearest neighbors: ${err.message}`, true);
+      }
+    }
+
     function renderResults(nodeId, queryMeta, simData, roundTripMs) {
       const telemBox = document.getElementById("telemetry-box");
       const telemNode = document.getElementById("telemetry-node");
@@ -2523,6 +2580,7 @@
       const telemLat = document.getElementById("telemetry-latency");
       const telemRoundtrip = document.getElementById("telemetry-roundtrip");
       const telemPath = document.getElementById("telemetry-path");
+      const resultsLabel = document.getElementById("results-label");
 
       if (telemBox) telemBox.style.display = "flex";
       if (telemNode) telemNode.textContent = `#${nodeId}`;
@@ -2534,6 +2592,12 @@
         const isFallback = simData.used_exact_fallback || simData.search_path === "exact_fallback";
         telemPath.className = isFallback ? "badge-path badge-fallback" : "badge-path badge-graph";
         telemPath.textContent = isFallback ? "Exact fallback" : "Graph search";
+      }
+
+      const neighbourCount = (simData.results || []).filter(item => item.node_id !== nodeId).length;
+      if (resultsLabel) {
+        resultsLabel.textContent = `Query plus ${neighbourCount} nearest neighbours`;
+        resultsLabel.style.display = "block";
       }
 
       const tbody = document.getElementById("results-body");
@@ -2566,6 +2630,21 @@
           .join(", ") || "-";
 
         const tr = document.createElement("tr");
+        if (!isQueryNode) {
+          tr.className = "clickable-row";
+          tr.tabIndex = 0;
+          tr.setAttribute("role", "button");
+          tr.setAttribute("aria-label", `Search similar items for node ${item.node_id}`);
+          tr.addEventListener("click", () => {
+            searchSimilarForNode(item.node_id, meta);
+          });
+          tr.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              searchSimilarForNode(item.node_id, meta);
+            }
+          });
+        }
 
         const tdRank = document.createElement("td");
         if (isQueryNode) {
@@ -2692,11 +2771,11 @@
     // -------------------------------------------------------------------------
     function initDocsLinks() {
       const base = (typeof API_BASE === "string" && API_BASE.trim() !== "") ? API_BASE.trim() : "";
-      document.querySelectorAll('a[href*="/docs"]').forEach(a => {
-        a.href = base + "/docs";
-      });
-      document.querySelectorAll('a[href*="/redoc"]').forEach(a => {
-        a.href = base + "/redoc";
+      document.querySelectorAll("a").forEach(a => {
+        const rawHref = a.getAttribute("href");
+        if (rawHref && rawHref.startsWith("/") && (rawHref === "/docs" || rawHref === "/redoc" || rawHref.endsWith("/docs") || rawHref.endsWith("/redoc"))) {
+          a.setAttribute("href", (base ? base : "") + rawHref);
+        }
       });
     }
 
@@ -2715,7 +2794,7 @@
       const key = (typeof PUBLIC_KEY === "string" && PUBLIC_KEY.trim() !== "")
         ? PUBLIC_KEY.trim()
         : "__PUBLIC_KEY__";
-      codeEl.textContent = `curl -X GET "${host}/similar/${currentCurlNodeId}?k=5" \\\n  -H "X-API-Key: ${key}"`;
+      codeEl.textContent = `curl "${host}/similar/${currentCurlNodeId}?k=5" -H "X-API-Key: ${key}"`;
     }
 
     async function checkAndResolveCurlNodeId() {
@@ -2752,7 +2831,6 @@
 
       initDocsLinks();
       updateCurlExample(1);
-      checkAndResolveCurlNodeId();
 
       if (!btn || !codeEl) return;
 
